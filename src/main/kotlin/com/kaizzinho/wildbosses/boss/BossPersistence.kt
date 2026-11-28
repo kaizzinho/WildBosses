@@ -2,8 +2,10 @@ package com.kaizzinho.wildbosses.boss
 
 import com.cobblemon.mod.common.entity.pokemon.PokemonEntity
 import com.kaizzinho.wildbosses.WildBosses
+import com.kaizzinho.wildbosses.config.WildBossesConfig
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents
+import net.minecraft.core.BlockPos
 import net.minecraft.server.level.ServerLevel
 import java.util.UUID
 
@@ -12,7 +14,6 @@ object BossPersistence {
     private const val SPAWN_TICK_TAG_PREFIX = "wildbosses:spawned_at_"
     private const val CHECKPOINT_RETRY_LIMIT = 40
     private val pendingCheckpoints = linkedMapOf<UUID, PendingCheckpoint>()
-    private val pendingLevelCheckpoints = linkedSetOf<ServerLevel>()
     private val pendingClientResyncs = linkedMapOf<UUID, PendingClientResync>()
 
     private data class PendingCheckpoint(
@@ -34,7 +35,6 @@ object BossPersistence {
 
         ServerLifecycleEvents.SERVER_STOPPED.register {
             pendingCheckpoints.clear()
-            pendingLevelCheckpoints.clear()
             pendingClientResyncs.clear()
             BossRegistry.clear()
         }
@@ -42,7 +42,6 @@ object BossPersistence {
         ServerTickEvents.END_SERVER_TICK.register checkpointTick@{ _ ->
             if (
                 pendingCheckpoints.isEmpty() &&
-                pendingLevelCheckpoints.isEmpty() &&
                 pendingClientResyncs.isEmpty()
             ) return@checkpointTick
 
@@ -55,16 +54,13 @@ object BossPersistence {
                 restoreRuntimeState(entity, resync.tier, resync.spawnedAtTick)
                 entity.entityData.set(PokemonEntity.LABEL_LEVEL, -1, true)
                 entity.setGlowingTag(false)
-                entity.setGlowingTag(true)
+                entity.setGlowingTag(WildBossesConfig.data.enableBossGlow)
 
                 logState("POST_TRACKING_RESYNC", entity, "tier=${resync.tier.name}")
             }
 
             val pending = pendingCheckpoints.values.toList()
 
-            val levelsToSave = linkedSetOf<ServerLevel>()
-            levelsToSave += pendingLevelCheckpoints
-            pendingLevelCheckpoints.clear()
             for (checkpoint in pending) {
                 val entity = checkpoint.level.getEntity(checkpoint.entityUuid) as? PokemonEntity
 
@@ -101,20 +97,8 @@ object BossPersistence {
 
                 pendingCheckpoints.remove(checkpoint.entityUuid)
                 entity.setPersistenceRequired()
-                checkpoint.level.getChunkAt(entity.blockPosition()).setUnsaved(true)
-                levelsToSave += checkpoint.level
+                markChunkDirty(checkpoint.level, entity.blockPosition())
                 logState("CHECKPOINT_READY", entity, "attempts=${checkpoint.attempts}")
-            }
-
-            for (level in levelsToSave) {
-                try {
-                    level.save(null, true, false)
-                    WildBosses.logger.info(
-                        "[BossPersistence-DEBUG] LEVEL_CHECKPOINT_SAVED dimension=${level.dimension().location()}"
-                    )
-                } catch (e: Exception) {
-                    WildBosses.logger.error("[WildBosses] Failed to checkpoint active Bosses", e)
-                }
             }
         }
     }
@@ -135,21 +119,33 @@ object BossPersistence {
         // tags and team keep boss state without custom synced ids
         entity.entityData.set(PokemonEntity.LABEL_LEVEL, -1)
 
+        applyTierGlow(entity, tier)
+    }
+
+    fun applyTierGlow(entity: PokemonEntity, tier: BossTier) {
         val scoreboard = entity.server?.scoreboard
+        val enabled = WildBossesConfig.data.enableBossGlow
         if (scoreboard != null) {
-            val teamName = "wildbosses_${tier.name.lowercase()}"
+            val prefix = if (enabled) "wildbosses_" else "wildbosses_noglow_"
+            val teamName = "$prefix${tier.name.lowercase()}"
             val team = scoreboard.getPlayerTeam(teamName) ?: scoreboard.addPlayerTeam(teamName)
             team.setColor(tier.color)
             scoreboard.addPlayerToTeam(entity.scoreboardName, team)
         }
+        entity.setGlowingTag(enabled)
+    }
 
-        entity.setGlowingTag(true)
+    fun refreshActiveGlow() {
+        for (instance in BossRegistry.allBosses()) {
+            val entity = instance.lastKnownLevel?.getEntity(instance.entityUuid) as? PokemonEntity ?: continue
+            if (!entity.isRemoved) applyTierGlow(entity, instance.tier)
+        }
     }
 
     fun requestCheckpoint(entity: PokemonEntity) {
         val level = entity.level() as? ServerLevel ?: return
         entity.setPersistenceRequired()
-        level.getChunkAt(entity.blockPosition()).setUnsaved(true)
+        markChunkDirty(level, entity.blockPosition())
         pendingCheckpoints[entity.uuid] = PendingCheckpoint(entity.uuid, level, entity)
         WildBosses.logger.warn(
             "[WildBosses-PERSISTENCE-PROBE] CHECKPOINT_REQUESTED build=${WildBosses.PERSISTENCE_PROBE_BUILD} " +
@@ -158,11 +154,10 @@ object BossPersistence {
         logState("CHECKPOINT_REQUESTED", entity)
     }
 
-    fun requestLevelCheckpoint(level: ServerLevel) {
-        pendingLevelCheckpoints += level
-        WildBosses.logger.info(
-            "[BossPersistence-DEBUG] LEVEL_CHECKPOINT_REQUESTED dimension=${level.dimension().location()}"
-        )
+    fun markChunkDirty(level: ServerLevel, position: BlockPos) {
+        if (level.hasChunkAt(position)) {
+            level.getChunkAt(position).setUnsaved(true)
+        }
     }
 
     fun requestClientResync(entity: PokemonEntity, tier: BossTier, spawnedAtTick: Long) {

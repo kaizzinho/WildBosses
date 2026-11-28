@@ -1,6 +1,7 @@
 package com.kaizzinho.wildbosses.mixin;
 
 import com.cobblemon.mod.common.entity.pokemon.PokemonEntity;
+import com.kaizzinho.wildbosses.config.WildBossesConfig;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.damagesource.DamageSource;
 import org.spongepowered.asm.mixin.Mixin;
@@ -69,7 +70,7 @@ public abstract class PokemonEntityMixin {
 
         self.setPersistenceRequired();
         self.getTags().add(BOSS_TAG);
-        self.setGlowingTag(true);
+        self.setGlowingTag(WildBossesConfig.INSTANCE.getData().getEnableBossGlow());
 
         String tier = nbt.contains(NBT_TIER) ? nbt.getString(NBT_TIER) : "";
         if (tier.isBlank()) {

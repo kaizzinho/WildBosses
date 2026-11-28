@@ -5,6 +5,7 @@ import com.kaizzinho.wildbosses.battle.BattleTierScalingListener
 import com.kaizzinho.wildbosses.battle.BossBattleResultListener
 import com.kaizzinho.wildbosses.battle.BossHealthBarManager
 import com.kaizzinho.wildbosses.battle.BossEnrageManager
+import com.kaizzinho.wildbosses.battle.BossBattleSessionManager
 import com.kaizzinho.wildbosses.battle.MegaEvolutionManager
 import com.kaizzinho.wildbosses.boss.BossLifecycleTicker
 import com.kaizzinho.wildbosses.boss.BossOrphanCleanupListener
@@ -21,6 +22,7 @@ object ModEvents {
         BossBattleResultListener.register()
         BossHealthBarManager.register()
         BossEnrageManager.register()
+        BossBattleSessionManager.register()
         BossLifecycleTicker.register()
         BossOrphanCleanupListener.register()
         WildBossCommands.register()

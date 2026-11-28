@@ -45,6 +45,10 @@ object BossEnrageManager {
     fun hasEnraged(bossEntityUuid: UUID): Boolean =
         trackedBattles[bossEntityUuid]?.hasEnragedAtLeastOnce == true
 
+    fun clear() {
+        trackedBattles.clear()
+    }
+
     fun register() {
         ServerTickEvents.END_SERVER_TICK.register {
             if (trackedBattles.isEmpty()) return@register

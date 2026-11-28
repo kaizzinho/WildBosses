@@ -18,6 +18,9 @@ import com.kaizzinho.wildbosses.config.WildBossesConfig
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents
+import net.minecraft.ChatFormatting
+import net.minecraft.network.chat.ClickEvent
+import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
 import java.util.UUID
@@ -174,12 +177,49 @@ object BossSpawnListener {
     }
 
     private fun announceSpawn(entity: PokemonEntity, tier: BossTier, targetPlayer: ServerPlayer) {
+        val mode = WildBossesConfig.data.bossSpawnMessageMode
+        if (mode == "disabled") return
+
         val server = entity.server ?: return
+        val level = entity.level() as? ServerLevel ?: return
+        val dimension = dimensionName(level)
+        val detail = if (mode == "coordinates") {
+            val pos = entity.blockPosition()
+            val positionText = "${pos.x} ${pos.y} ${pos.z}"
+            val coordinates = Component.literal("${pos.x}, ${pos.y}, ${pos.z}")
+                .withStyle { style ->
+                    style.withColor(ChatFormatting.AQUA)
+                        .withClickEvent(ClickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD, positionText))
+                }
+            BossMessageFormat.plainKey("wildbosses.message.spawned_at", coordinates, dimension)
+        } else {
+            BossMessageFormat.plainKey("wildbosses.message.spawned_near_dimension", targetPlayer.name.string, dimension)
+        }
         val message = BossMessageFormat.build(
-            BossMessageFormat.bossName(tier, entity.pokemon.species.name)
-                .append(BossMessageFormat.plainKey("wildbosses.message.spawned_near", targetPlayer.name.string))
+            BossMessageFormat.bossName(tier, entity.pokemon.species.name).append(detail)
         )
-        server.playerList.broadcastSystemMessage(message, false)
+        val radius = WildBossesConfig.data.bossSpawnAlertRadius
+        val recipients = when (WildBossesConfig.data.bossSpawnAlertRange) {
+            "dimension" -> level.players()
+            "blocks" -> level.players().filter { it.distanceToSqr(entity) <= radius.toDouble() * radius }
+            "chunks" -> {
+                val spawnChunk = entity.chunkPosition()
+                level.players().filter { player ->
+                    val playerChunk = player.chunkPosition()
+                    kotlin.math.abs(playerChunk.x - spawnChunk.x) <= radius &&
+                        kotlin.math.abs(playerChunk.z - spawnChunk.z) <= radius
+                }
+            }
+            else -> server.playerList.players
+        }
+        recipients.forEach { it.sendSystemMessage(message) }
+    }
+
+    private fun dimensionName(level: ServerLevel): Component = when (level.dimension().location().toString()) {
+        "minecraft:overworld" -> Component.translatable("wildbosses.dimension.overworld")
+        "minecraft:the_nether" -> Component.translatable("wildbosses.dimension.nether")
+        "minecraft:the_end" -> Component.translatable("wildbosses.dimension.end")
+        else -> Component.literal(level.dimension().location().toString())
     }
 
     private fun applyBossStats(entity: PokemonEntity, tier: BossTier) {
@@ -198,15 +238,7 @@ object BossSpawnListener {
     }
 
     fun applyTierGlow(entity: PokemonEntity, tier: BossTier) {
-        val scoreboard = entity.server?.scoreboard ?: return
-        val teamName = "wildbosses_${tier.name.lowercase()}"
-
-        val team = scoreboard.getPlayerTeam(teamName) ?: scoreboard.addPlayerTeam(teamName).apply {
-            setColor(tier.color)
-        }
-
-        scoreboard.addPlayerToTeam(entity.scoreboardName, team)
-        entity.setGlowingTag(true)
+        BossPersistence.applyTierGlow(entity, tier)
     }
 
     fun forcePromote(

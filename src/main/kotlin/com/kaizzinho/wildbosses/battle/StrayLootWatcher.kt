@@ -23,6 +23,10 @@ object StrayLootWatcher {
         watchedBosses.remove(bossEntityUuid)
     }
 
+    fun clear() {
+        watchedBosses.clear()
+    }
+
     fun register() {
         ServerTickEvents.END_SERVER_TICK.register {
             if (watchedBosses.isEmpty()) return@register

@@ -29,6 +29,7 @@ object WildBossIntegrationApi {
         return entity.team?.name
             ?.takeIf { it.startsWith(TEAM_PREFIX) }
             ?.removePrefix(TEAM_PREFIX)
+            ?.removePrefix("noglow_")
             ?.let(::normalizeTierName)
     }
 

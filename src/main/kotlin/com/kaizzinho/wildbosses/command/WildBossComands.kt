@@ -13,6 +13,7 @@ import com.mojang.brigadier.arguments.StringArgumentType
 import com.mojang.brigadier.context.CommandContext
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback
+import net.fabricmc.loader.api.FabricLoader
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.commands.Commands
@@ -342,7 +343,7 @@ object WildBossCommands {
         server.scoreboard.removePlayerFromTeam(entity.uuid.toString())
         BossRegistry.unregister(entity.uuid)
         entity.discard()
-        (entity.level() as? ServerLevel)?.let { BossPersistence.requestLevelCheckpoint(it) }
+        (entity.level() as? ServerLevel)?.let { BossPersistence.markChunkDirty(it, entity.blockPosition()) }
         ctx.source.sendSuccess({ Component.translatable("wildbosses.command.despawn.success") }, false)
         return 1
     }
@@ -404,6 +405,7 @@ object WildBossCommands {
 
     private fun reloadConfig(ctx: CommandContext<CommandSourceStack>): Int {
         WildBossesConfig.reload()
+        BossPersistence.refreshActiveGlow()
         WildBosses.ensureCobblemonLevelCap()
         ctx.source.sendSuccess({ Component.translatable("wildbosses.command.reloadconfig.success") }, false)
         return 1
@@ -451,7 +453,7 @@ object WildBossCommands {
                 val entity = level.getEntity(instance.entityUuid)
                 if (entity is PokemonEntity) {
                     entity.discard()
-                    BossPersistence.requestLevelCheckpoint(level)
+                    BossPersistence.markChunkDirty(level, entity.blockPosition())
                     count++
                     break
                 }
@@ -465,8 +467,12 @@ object WildBossCommands {
     }
 
     private fun showVersion(ctx: CommandContext<CommandSourceStack>): Int {
+        val version = FabricLoader.getInstance()
+            .getModContainer(WildBosses.MOD_ID)
+            .map { it.metadata.version.friendlyString }
+            .orElse("unknown")
         ctx.source.sendSuccess({
-            Component.literal("WildBosses | persistence build ${WildBosses.PERSISTENCE_PROBE_BUILD}")
+            Component.literal("WildBosses v$version | persistence build ${WildBosses.PERSISTENCE_PROBE_BUILD}")
         }, false)
         return 1
     }

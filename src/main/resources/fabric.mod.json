@@ -3,7 +3,7 @@
   "id": "wildbosses",
   "version": "${version}",
   "name": "WildBosses",
-  "description": "Adds rare, roaming Boss Pokémon to Cobblemon with dynamic scaling, smarter battles, tiered loot, Enrage, Mega Evolution support, cooldowns, and progression.",
+  "description": "Adds configurable roaming Boss Pokémon to Cobblemon with dynamic scaling, tiered loot, smarter battles, optional glow, customizable spawn alerts, and progression.",
   "authors": [
     "kaizzinho"
   ],

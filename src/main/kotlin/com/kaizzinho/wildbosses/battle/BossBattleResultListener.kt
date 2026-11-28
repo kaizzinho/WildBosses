@@ -20,6 +20,7 @@ import com.cobblemon.mod.common.entity.pokemon.PokemonEntity
 import com.kaizzinho.wildbosses.boss.BossMessageFormat
 import com.kaizzinho.wildbosses.compat.simplehats.SimpleHatsCompat
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents
+import net.minecraft.core.BlockPos
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.core.registries.Registries
 import net.minecraft.resources.ResourceKey
@@ -46,6 +47,24 @@ object BossBattleResultListener {
         val enraged: Boolean
     )
     private val pendingAwards = mutableListOf<PendingLootAward>()
+
+    fun recoverInterruptedBattle(bossEntityUuid: UUID) {
+        val instance = BossRegistry.get(bossEntityUuid) ?: return
+        if (instance.defeated) return
+        val entity = instance.lastKnownLevel?.getEntity(bossEntityUuid) as? PokemonEntity ?: return
+        if (entity.isRemoved) return
+
+        resetBossHp(entity)
+        revertMegaEvolution(entity)
+        instance.currentLevelOverride = null
+        BossPersistence.restoreRuntimeState(entity, instance.tier, instance.spawnedAtTick)
+        BossPersistence.requestCheckpoint(entity)
+        WildBosses.logger.info("[WildBosses] Restored Boss state after interrupted or non-victory battle for ${entity.pokemon.species.name}")
+    }
+
+    fun clearPendingAwards() {
+        pendingAwards.clear()
+    }
 
     fun register() {
         CobblemonEvents.BATTLE_FLED.subscribe { event ->
@@ -280,6 +299,6 @@ object BossBattleResultListener {
 
         server.scoreboard.removePlayerFromTeam(bossInstance.entityUuid.toString())
         BossRegistry.unregister(bossInstance.entityUuid)
-        BossPersistence.requestLevelCheckpoint(level)
+        BossPersistence.markChunkDirty(level, BlockPos.containing(pos))
     }
 }

@@ -1,6 +1,6 @@
 # WildBosses 🐾⚔️
 
-![Version](https://img.shields.io/badge/version-1.0-blue)
+![Version](https://img.shields.io/badge/version-1.1.0-blue)
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.21.1-62B47A?logo=minecraft&logoColor=white)
 ![Fabric](https://img.shields.io/badge/Fabric-Loader%200.17.2%2B-DBB69B?logo=minecraft&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Fabric%20Language%20Kotlin-7F52FF?logo=kotlin&logoColor=white)
@@ -20,6 +20,16 @@
 Instead of spawning separate scripted encounters, the mod can promote an ordinary wild Pokémon into a Boss with its own tier, glow, hidden overworld level, battle scaling, aggressive AI, progression, and reward pool.
 
 Bosses are designed as an endgame PvE activity. They remain part of Cobblemon's normal entity and battle systems rather than replacing or forking them.
+
+### What's new in 1.1.0
+
+- **Optional Boss glow:** `enableBossGlow` can disable the outline without removing tier colors, names, or `Lv. ??`.
+- **Customizable spawn messages:** `bossSpawnMessageMode` supports `nearest_player`, `coordinates` (with clickable coordinates), and `disabled`.
+- **Targeted spawn alerts:** `bossSpawnAlertRange` supports `global`, `dimension`, `blocks`, and `chunks`. The `bossSpawnAlertRadius` applies only to `blocks` and `chunks`.
+- **Configurable battle move blacklist:** `blockedBossMoves` lets server owners allow or restrict individual moves, or disable the blacklist with an empty list.
+- **Live configuration reload:** `/wb reloadconfig` applies updated settings without restarting the server; glow changes also refresh existing Bosses.
+
+See [CHANGELOG.md](CHANGELOG.md) for release notes and upgrade guidance.
 
 ### What it does
 
@@ -53,7 +63,7 @@ The Boss is not permanently tied to the player who caused it to appear. Another 
 
 - [x] Five Boss tiers from **Uncommon** to **Mythic**.
 - [x] Configurable promotion chance for normal wild spawns.
-- [x] Tier-colored glow visible through walls and underwater.
+- [x] Optional tier-colored glow visible through walls and underwater.
 - [x] Hidden overworld level shown as `Lv. ??`.
 - [x] Dynamic battle scaling from the challenger's strongest party Pokémon.
 - [x] Configurable Boss level cap with a default of **200**.
@@ -459,6 +469,10 @@ The configuration controls:
 - global Boss spawn chance;
 - per-player spawn cooldown;
 - blocked Cobblemon species labels;
+- Boss glow toggle (`enableBossGlow`);
+- Boss spawn announcement mode (`bossSpawnMessageMode`);
+- spawn alert recipients (`bossSpawnAlertRange`: `global`, `dimension`, `blocks`, or `chunks`);
+- alert radius (`bossSpawnAlertRadius`, used only with `blocks` or `chunks`);
 - player move restrictions against Bosses (`blockedBossMoves`);
 - maximum scaled Boss level;
 - Enrage interval and strength;
@@ -470,6 +484,24 @@ The configuration controls:
 - shiny chance;
 - guaranteed perfect IVs;
 - Mega Evolution chance.
+
+For spawn announcements, `nearest_player` announces the nearest player and dimension, `coordinates` includes clickable coordinates and the dimension, and `disabled` suppresses the spawn announcement. Turn off the outline with `"enableBossGlow": false`; tier labels remain visible.
+
+`global` (default) sends announcements to every online player across dimensions, while `dimension` sends them only to players in the Boss's dimension. `blocks` limits delivery by 3D distance; `chunks` uses a square radius of chunks on the horizontal X/Z axes, including diagonals. Both use `bossSpawnAlertRadius` (default `128`) in their respective units. `global` and `dimension` override the radius, and `bossSpawnMessageMode: "disabled"` suppresses announcements regardless of range.
+
+The generated JSON includes short English comments describing the available message and range modes and when the radius is ignored. For example:
+
+```jsonc
+"enableBossGlow": true,
+// available modes: "nearest_player", "coordinates", "disabled"
+"bossSpawnMessageMode": "nearest_player",
+// available ranges: "global", "dimension", "blocks", "chunks"
+// global alerts everyone; dimension alerts players in the boss dimension
+// message mode disabled skips all alerts regardless of range
+"bossSpawnAlertRange": "global",
+// radius is ignored for global and dimension; blocks use 3d distance, chunks use x/z chunk distance
+"bossSpawnAlertRadius": 128
+```
 
 Reload gameplay configuration without restarting the server:
 
@@ -591,6 +623,16 @@ Em vez de criar encontros separados ou roteirizados, o mod pode promover um Pok�
 
 Os Bosses foram pensados como uma atividade PvE de endgame. Eles continuam usando as entidades e o sistema de batalha normal do Cobblemon em vez de substituir ou criar um fork desses sistemas.
 
+### Novidades da 1.1.0
+
+- **Brilho opcional dos Bosses:** `enableBossGlow` remove o contorno sem perder cores dos tiers, nomes ou `Lv. ??`.
+- **Mensagens de spawn configuráveis:** `bossSpawnMessageMode` aceita `nearest_player`, `coordinates` (coordenadas clicáveis) e `disabled`.
+- **Avisos por alcance:** `bossSpawnAlertRange` aceita `global`, `dimension`, `blocks` e `chunks`. O `bossSpawnAlertRadius` só vale para `blocks` e `chunks`.
+- **Lista de golpes bloqueados personalizável:** `blockedBossMoves` permite incluir ou remover golpes, ou liberar todos usando uma lista vazia.
+- **Configuração sem reiniciar:** `/wb reloadconfig` aplica as alterações, incluindo a atualização do brilho de Bosses ativos.
+
+Consulte o [CHANGELOG.md](CHANGELOG.md) para as notas da versão e orientações de atualização.
+
 ### Como funciona
 
 Um encontro normal pode virar Boss assim:
@@ -623,7 +665,7 @@ O Boss não fica preso ao jogador que causou seu spawn. Outro jogador pode encon
 
 - [x] Cinco tiers de Boss entre **Uncommon** e **Mythic**.
 - [x] Chance configurável de um spawn selvagem normal virar Boss.
-- [x] Brilho colorido por tier visível através de paredes e debaixo d'água.
+- [x] Brilho opcional colorido por tier, visível através de paredes e debaixo d'água.
 - [x] Nível escondido no overworld como `Lv. ??`.
 - [x] Escalonamento dinâmico baseado no Pokémon mais forte da party do desafiante.
 - [x] Nível máximo configurável com padrão de **200**.
@@ -1029,6 +1071,10 @@ A configuração controla:
 - chance global de Boss;
 - cooldown por jogador;
 - labels de species bloqueadas;
+- ativação do brilho dos Bosses (`enableBossGlow`);
+- formato dos anúncios de spawn (`bossSpawnMessageMode`);
+- destinatários dos avisos (`bossSpawnAlertRange`: `global`, `dimension`, `blocks` ou `chunks`);
+- raio do aviso (`bossSpawnAlertRadius`, usado somente com `blocks` ou `chunks`);
 - golpes de jogadores bloqueados contra Bosses (`blockedBossMoves`);
 - nível máximo escalonado;
 - intervalo e força do Enrage;
@@ -1040,6 +1086,20 @@ A configuração controla:
 - chance de shiny;
 - IVs perfeitos garantidos;
 - chance de Mega Evolução.
+
+Os modos de anúncio são `nearest_player` (jogador mais próximo e dimensão), `coordinates` (coordenadas clicáveis e dimensão) e `disabled` (sem anúncio). Use `"enableBossGlow": false` para desativar o contorno sem perder a identificação do Boss. `global` (padrão) envia os avisos para todos os jogadores conectados, mesmo em outras dimensões. `dimension` limita aos jogadores na dimensão do Boss. `blocks` usa distância 3D; `chunks` usa um raio quadrado de chunks nos eixos X/Z, incluindo as diagonais. Nos dois últimos, `bossSpawnAlertRadius` (padrão `128`) define o alcance na unidade selecionada. `global` e `dimension` ignoram o raio, e `bossSpawnMessageMode: "disabled"` desativa todos os avisos, independentemente do alcance. O JSON gerado inclui comentários curtos em inglês explicando os modos e quando o raio é ignorado. Por exemplo:
+
+```jsonc
+"enableBossGlow": true,
+// available modes: "nearest_player", "coordinates", "disabled"
+"bossSpawnMessageMode": "nearest_player",
+// available ranges: "global", "dimension", "blocks", "chunks"
+// global alerts everyone; dimension alerts players in the boss dimension
+// message mode disabled skips all alerts regardless of range
+"bossSpawnAlertRange": "global",
+// radius is ignored for global and dimension; blocks use 3d distance, chunks use x/z chunk distance
+"bossSpawnAlertRadius": 128
+```
 
 Recarregue a configuração sem reiniciar o servidor:
 

@@ -43,7 +43,7 @@ object BossOrphanCleanupListener {
                 world.scoreboard.removePlayerFromTeam(entity.uuid.toString())
                 entity.tags.remove("wildbosses:is_boss")
                 entity.discard()
-                BossPersistence.requestLevelCheckpoint(world)
+                BossPersistence.markChunkDirty(world, entity.blockPosition())
                 return@register
             }
 
@@ -65,7 +65,7 @@ object BossOrphanCleanupListener {
                 world.scoreboard.removePlayerFromTeam(entity.uuid.toString())
                 BossRegistry.unregister(entity.uuid)
                 entity.discard()
-                BossPersistence.requestLevelCheckpoint(world)
+                BossPersistence.markChunkDirty(world, entity.blockPosition())
                 return@register
             }
 
@@ -83,7 +83,6 @@ object BossOrphanCleanupListener {
                 instance.lastKnownLevel = world
             }
             BossPersistence.logState("ENTITY_UNLOAD", entity)
-            BossPersistence.requestLevelCheckpoint(world)
         }
 
         EntityTrackingEvents.START_TRACKING.register { trackedEntity, player ->
@@ -140,7 +139,7 @@ object BossOrphanCleanupListener {
     private fun recoverTierFromTeam(entity: PokemonEntity): BossTier? {
         val teamName = entity.team?.name ?: return null
         if (!teamName.startsWith("wildbosses_")) return null
-        val tierName = teamName.removePrefix("wildbosses_")
+        val tierName = teamName.removePrefix("wildbosses_").removePrefix("noglow_")
         return BossTier.entries.firstOrNull { it.name.equals(tierName, ignoreCase = true) }
     }
 }

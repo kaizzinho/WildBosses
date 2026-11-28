@@ -1,6 +1,7 @@
 package com.kaizzinho.wildbosses.config
 
 import com.google.gson.GsonBuilder
+import com.google.gson.JsonParser
 import com.kaizzinho.wildbosses.WildBosses
 import net.fabricmc.loader.api.FabricLoader
 import java.nio.file.Files
@@ -21,6 +22,10 @@ data class WildBossesConfigData(
     var spawnCooldownTicks: Long = 18000L,
     var excludedSpeciesLabels: MutableList<String> = mutableListOf("legendary", "mythical", "ultra_beast"),
     var blockedBossMoves: MutableList<String> = defaultBlockedBossMoves(),
+    var enableBossGlow: Boolean = true,
+    var bossSpawnMessageMode: String = "nearest_player",
+    var bossSpawnAlertRange: String = "global",
+    var bossSpawnAlertRadius: Int = 128,
     var maxScaledLevel: Int = 200,
     var enrageIntervalTurns: Int = 8,
     var enrageStatStages: Int = 1,
@@ -62,6 +67,11 @@ private fun defaultTiers(): MutableMap<String, TierConfig> = mutableMapOf(
 
 object WildBossesConfig {
     private val GSON = GsonBuilder().setPrettyPrinting().create()
+    private const val SPAWN_MESSAGE_MODE_COMMENT = "// available modes: \"nearest_player\", \"coordinates\", \"disabled\""
+    private const val SPAWN_ALERT_RANGE_COMMENT = "// available ranges: \"global\", \"dimension\", \"blocks\", \"chunks\""
+    private const val SPAWN_ALERT_SCOPE_COMMENT = "// global alerts everyone; dimension alerts players in the boss dimension"
+    private const val SPAWN_ALERT_DISABLED_COMMENT = "// message mode disabled skips all alerts regardless of range"
+    private const val SPAWN_ALERT_RADIUS_COMMENT = "// radius is ignored for global and dimension; blocks use 3d distance, chunks use x/z chunk distance"
     private val CONFIG_DIR = FabricLoader.getInstance().configDir.resolve("wildbosses")
     private val CONFIG_FILE = CONFIG_DIR.resolve("wildbosses.json").toFile()
     private val LEGACY_CONFIG_FILE = FabricLoader.getInstance().configDir.resolve("wildbosses.json").toFile()
@@ -80,7 +90,7 @@ object WildBossesConfig {
     fun save(newData: WildBossesConfigData) {
         data = sanitize(copyOf(newData))
         CONFIG_FILE.parentFile?.mkdirs()
-        CONFIG_FILE.writeText(GSON.toJson(data))
+        CONFIG_FILE.writeText(withSpawnConfigComments(GSON.toJson(data)))
     }
 
     private fun load(): WildBossesConfigData {
@@ -89,7 +99,7 @@ object WildBossesConfig {
         if (!CONFIG_FILE.exists()) {
             CONFIG_FILE.parentFile?.mkdirs()
             val defaults = WildBossesConfigData()
-            CONFIG_FILE.writeText(GSON.toJson(defaults))
+            CONFIG_FILE.writeText(withSpawnConfigComments(GSON.toJson(defaults)))
             return defaults
         }
 
@@ -97,8 +107,7 @@ object WildBossesConfig {
             val sourceText = CONFIG_FILE.readText()
             val stripped = stripLineComments(sourceText)
             val raw = GSON.fromJson(stripped, WildBossesConfigData::class.java) ?: WildBossesConfigData()
-            val hadComments = sourceText.lineSequence().any { it.trimStart().startsWith("//") }
-            sanitize(migrate(raw, stripped, hadComments))
+            sanitize(migrate(raw, stripped, sourceText))
         } catch (_: Exception) {
             WildBossesConfigData()
         }
@@ -133,7 +142,7 @@ object WildBossesConfig {
             .filterNot { it.trimStart().startsWith("//") }
             .joinToString("\n")
 
-    private fun migrate(raw: WildBossesConfigData, sourceText: String, removedComments: Boolean): WildBossesConfigData {
+    private fun migrate(raw: WildBossesConfigData, sourceText: String, originalText: String): WildBossesConfigData {
         val legacy = mapOf("UNCOMMON" to 15, "RARE" to 25, "EPIC" to 35, "LEGENDARY" to 45, "MYTHIC" to 55)
         val updated = mapOf("UNCOMMON" to 5, "RARE" to 10, "EPIC" to 15, "LEGENDARY" to 20, "MYTHIC" to 25)
         val stillOnOldDefaults = legacy.all { (name, bonus) -> raw.tiers[name]?.levelBonus == bonus }
@@ -143,18 +152,71 @@ object WildBossesConfig {
             WildBosses.logger.info("[WildBosses] Migrated tier level bonuses to +5/+10/+15/+20/+25")
         }
 
+        if (!Regex("\"enableBossGlow\"\\s*:").containsMatchIn(sourceText)) {
+            raw.enableBossGlow = true
+        }
+        if (!Regex("\"bossSpawnMessageMode\"\\s*:").containsMatchIn(sourceText)) {
+            raw.bossSpawnMessageMode = "nearest_player"
+        }
+        if (!Regex("\"bossSpawnAlertRange\"\\s*:").containsMatchIn(sourceText)) {
+            raw.bossSpawnAlertRange = "global"
+        }
+        if (!Regex("\"bossSpawnAlertRadius\"\\s*:").containsMatchIn(sourceText)) {
+            raw.bossSpawnAlertRadius = 128
+        }
         raw.configVersion = 2
 
-        if (stillOnOldDefaults || !sourceText.contains("\"configVersion\"")) {
-            CONFIG_FILE.writeText(GSON.toJson(raw))
+        val baseText = if (stillOnOldDefaults || !sourceText.contains("\"configVersion\"")) {
+            GSON.toJson(raw)
         } else {
-            val configText = addMissingMoveBlacklist(sourceText)
-            if (removedComments || configText != sourceText) {
-                CONFIG_FILE.writeText(configText)
-            }
+            addMissingMoveBlacklist(sourceText)
+        }
+        val migratedText = withSpawnConfigComments(addMissingSpawnOptions(baseText))
+        if (migratedText != originalText) {
+            CONFIG_FILE.writeText(migratedText)
         }
 
         return raw
+    }
+
+    private fun addMissingSpawnOptions(sourceText: String): String {
+        val json = JsonParser.parseString(sourceText).asJsonObject
+        var changed = false
+        if (!json.has("enableBossGlow")) {
+            json.addProperty("enableBossGlow", true)
+            changed = true
+        }
+        if (!json.has("bossSpawnMessageMode")) {
+            json.addProperty("bossSpawnMessageMode", "nearest_player")
+            changed = true
+        }
+        if (!json.has("bossSpawnAlertRange")) {
+            json.addProperty("bossSpawnAlertRange", "global")
+            changed = true
+        }
+        if (!json.has("bossSpawnAlertRadius")) {
+            json.addProperty("bossSpawnAlertRadius", 128)
+            changed = true
+        }
+        return if (changed) GSON.toJson(json) else sourceText
+    }
+
+    private fun withSpawnConfigComments(json: String): String {
+        var result = stripLineComments(json)
+        result = insertConfigComment(result, "bossSpawnMessageMode", SPAWN_MESSAGE_MODE_COMMENT)
+        result = insertConfigComment(
+            result,
+            "bossSpawnAlertRange",
+            "$SPAWN_ALERT_RANGE_COMMENT\n$SPAWN_ALERT_SCOPE_COMMENT\n$SPAWN_ALERT_DISABLED_COMMENT"
+        )
+        return insertConfigComment(result, "bossSpawnAlertRadius", SPAWN_ALERT_RADIUS_COMMENT)
+    }
+
+    private fun insertConfigComment(json: String, property: String, comment: String): String {
+        val match = Regex("(?m)^([ \t]*)\"$property\"\\s*:").find(json) ?: return json
+        val indent = match.groupValues[1]
+        val lines = comment.lines().joinToString("\n") { "$indent$it" }
+        return json.replaceRange(match.range.first, match.range.first, "$lines\n")
     }
 
     private fun addMissingMoveBlacklist(sourceText: String): String {
@@ -179,6 +241,13 @@ object WildBossesConfig {
         raw.enrageIntervalTurns = raw.enrageIntervalTurns.coerceAtLeast(1)
         raw.enrageStatStages = raw.enrageStatStages.coerceIn(0, 6)
         raw.bossLifetimeTicks = raw.bossLifetimeTicks.coerceAtLeast(20L)
+        raw.bossSpawnMessageMode = (raw.bossSpawnMessageMode as? String)?.trim()?.lowercase()
+            ?.takeIf { it in setOf("nearest_player", "coordinates", "disabled") }
+            ?: "nearest_player"
+        raw.bossSpawnAlertRange = (raw.bossSpawnAlertRange as? String)?.trim()?.lowercase()
+            ?.takeIf { it in setOf("global", "dimension", "blocks", "chunks") }
+            ?: "global"
+        raw.bossSpawnAlertRadius = raw.bossSpawnAlertRadius.coerceIn(0, 100_000)
         raw.blockedBossMoves = (raw.blockedBossMoves as? List<*>)
             ?.mapNotNull { it as? String }
             ?.map { it.lowercase().filter(Char::isLetterOrDigit) }

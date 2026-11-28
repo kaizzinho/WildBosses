@@ -16,8 +16,11 @@ public abstract class EntityGlowMixin {
         if (!(self instanceof PokemonEntity pokemon)) {
             return;
         }
-        if (pokemon.getTeam() != null && pokemon.getTeam().getName().startsWith("wildbosses_")) {
-            cir.setReturnValue(true);
+        if (pokemon.getTeam() != null) {
+            String teamName = pokemon.getTeam().getName();
+            if (teamName.startsWith("wildbosses_") && !teamName.startsWith("wildbosses_noglow_")) {
+                cir.setReturnValue(true);
+            }
         }
     }
 }

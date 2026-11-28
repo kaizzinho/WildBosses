@@ -24,6 +24,7 @@ class WildBossesConfigScreen private constructor(
 
     private enum class Page(val translationKey: String) {
         GENERAL("wildbosses.config.tab.general"),
+        ALERTS("wildbosses.config.tab.alerts"),
         BATTLE("wildbosses.config.tab.battle"),
         SPECIES("wildbosses.config.tab.species"),
         TIERS("wildbosses.config.tab.tiers")
@@ -47,6 +48,7 @@ class WildBossesConfigScreen private constructor(
 
         when (page) {
             Page.GENERAL -> addGeneralPage()
+            Page.ALERTS -> addAlertsPage()
             Page.BATTLE -> addBattlePage()
             Page.SPECIES -> addSpeciesPage()
             Page.TIERS -> addTiersPage()
@@ -116,6 +118,25 @@ class WildBossesConfigScreen private constructor(
             1,
             1000
         ) { working.maxScaledLevel = it }
+    }
+
+    private fun addAlertsPage() {
+        addBooleanOption(
+            0,
+            "wildbosses.config.option.enable_boss_glow",
+            working.enableBossGlow
+        ) { working.enableBossGlow = it }
+
+        addSpawnMessageModeOption(1)
+        addSpawnAlertRangeOption(2)
+
+        addIntField(
+            3,
+            "wildbosses.config.option.boss_spawn_alert_radius",
+            working.bossSpawnAlertRadius,
+            0,
+            100_000
+        ) { working.bossSpawnAlertRadius = it }
     }
 
     private fun addBattlePage() {
@@ -310,6 +331,46 @@ class WildBossesConfigScreen private constructor(
         addRenderableWidget(button)
     }
 
+    private fun addSpawnMessageModeOption(row: Int) {
+        val modes = listOf("nearest_player", "coordinates", "disabled")
+        var index = modes.indexOf(working.bossSpawnMessageMode).coerceAtLeast(0)
+        val key = "wildbosses.config.option.boss_spawn_message_mode"
+        lateinit var button: Button
+
+        fun label(): Component = Component.translatable(key)
+            .append(": ")
+            .append(Component.translatable("wildbosses.config.spawn_message_mode.${modes[index]}"))
+
+        button = Button.builder(label()) {
+            index = (index + 1) % modes.size
+            working.bossSpawnMessageMode = modes[index]
+            button.setMessage(label())
+        }
+            .bounds(optionX(), rowY(row), optionWidth(), 20)
+            .build()
+        addRenderableWidget(button)
+    }
+
+    private fun addSpawnAlertRangeOption(row: Int) {
+        val ranges = listOf("global", "dimension", "blocks", "chunks")
+        var index = ranges.indexOf(working.bossSpawnAlertRange).coerceAtLeast(0)
+        val key = "wildbosses.config.option.boss_spawn_alert_range"
+        lateinit var button: Button
+
+        fun label(): Component = Component.translatable(key)
+            .append(": ")
+            .append(Component.translatable("wildbosses.config.spawn_alert_range.${ranges[index]}"))
+
+        button = Button.builder(label()) {
+            index = (index + 1) % ranges.size
+            working.bossSpawnAlertRange = ranges[index]
+            button.setMessage(label())
+        }
+            .bounds(optionX(), rowY(row), optionWidth(), 20)
+            .build()
+        addRenderableWidget(button)
+    }
+
     private fun addIntField(
         row: Int,
         translationKey: String,
@@ -449,6 +510,12 @@ class WildBossesConfigScreen private constructor(
                 "wildbosses.config.option.boss_lifetime",
                 "wildbosses.config.option.max_scaled_level"
             )
+            Page.ALERTS -> listOf(
+                null,
+                null,
+                null,
+                "wildbosses.config.option.boss_spawn_alert_radius"
+            )
             Page.BATTLE -> listOf(
                 "wildbosses.config.option.enrage_interval",
                 "wildbosses.config.option.enrage_stages",
@@ -484,6 +551,7 @@ class WildBossesConfigScreen private constructor(
 
     private fun pageSubtitle(): Component = when (page) {
         Page.GENERAL -> Component.translatable("wildbosses.config.page.general")
+        Page.ALERTS -> Component.translatable("wildbosses.config.page.alerts")
         Page.BATTLE -> Component.translatable("wildbosses.config.page.battle")
         Page.SPECIES -> Component.translatable("wildbosses.config.page.species")
         Page.TIERS -> Component.translatable(

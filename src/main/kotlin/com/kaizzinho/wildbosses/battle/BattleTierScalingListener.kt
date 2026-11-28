@@ -72,6 +72,8 @@ object BattleTierScalingListener {
 
             val bossInstance = BossRegistry.get(bossEntity.uuid) ?: return@subscribe
 
+            BossBattleSessionManager.track(bossEntity.uuid, battle)
+
             bossInstance.lastKnownPos = bossEntity.position()
             bossInstance.lastKnownLevel = bossEntity.level() as? ServerLevel
             bossInstance.speciesName = bossEntity.pokemon.species.name
@@ -141,6 +143,10 @@ object BattleTierScalingListener {
                 pendingBattleMessages.remove(endedBattle.battleId)
             }
         }
+    }
+
+    fun clearPendingMessages() {
+        pendingBattleMessages.clear()
     }
 
     private fun flushPendingBattleMessage(battleId: UUID) {

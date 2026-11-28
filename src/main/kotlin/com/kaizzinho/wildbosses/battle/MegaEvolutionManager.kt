@@ -20,6 +20,14 @@ object MegaEvolutionManager {
     // mega piggybacks the first queued move
     private val pendingMegaTrigger = mutableSetOf<UUID>()
 
+    fun clearPendingMegaTriggers() {
+        pendingMegaTrigger.clear()
+    }
+
+    fun clearPendingMegaTrigger(bossEntityUuid: UUID) {
+        pendingMegaTrigger.remove(bossEntityUuid)
+    }
+
     fun register() {
         ServerLifecycleEvents.SERVER_STARTED.register { server ->
             loadFromResources(server.resourceManager)

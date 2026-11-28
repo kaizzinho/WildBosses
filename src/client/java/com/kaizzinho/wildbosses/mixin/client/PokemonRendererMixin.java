@@ -26,6 +26,9 @@ public abstract class PokemonRendererMixin {
         }
 
         String tierName = teamName.substring("wildbosses_".length());
+        if (tierName.startsWith("noglow_")) {
+            tierName = tierName.substring("noglow_".length());
+        }
         BossTier tier = null;
         for (BossTier candidate : BossTier.values()) {
             if (candidate.name().equalsIgnoreCase(tierName)) {

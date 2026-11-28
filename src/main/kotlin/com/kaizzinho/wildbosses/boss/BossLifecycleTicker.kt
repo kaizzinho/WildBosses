@@ -47,7 +47,7 @@ object BossLifecycleTicker {
 
                 server.scoreboard.removePlayerFromTeam(instance.entityUuid.toString())
                 BossRegistry.unregister(instance.entityUuid)
-                foundLevel?.let { BossPersistence.requestLevelCheckpoint(it) }
+                foundLevel?.let { BossPersistence.markChunkDirty(it, found.blockPosition()) }
             }
         }
     }

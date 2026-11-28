@@ -5,6 +5,7 @@ out/
 
 # Loom / Minecraft run environment
 run/
+run-*/
 
 # IDE
 .idea/
@@ -20,13 +21,4 @@ exportToHTML/
 # local dependencies
 libs/
 
-# gradle build setup
-gradle/
-gradlew
-gradlew.bat
-build.gradle.kts
-settings.gradle.kts
-gradle.properties
-
-# github actions
-.github/workflows/
+# gradle wrapper and build files are tracked

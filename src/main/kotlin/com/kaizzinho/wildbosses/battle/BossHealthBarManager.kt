@@ -59,6 +59,12 @@ object BossHealthBarManager {
         activeBars.remove(bossEntityUuid)?.bar?.removeAllPlayers()
     }
 
+    fun clear() {
+        activeBars.values.forEach { it.bar.removeAllPlayers() }
+        activeBars.clear()
+        tickCounter = 0L
+    }
+
     fun register() {
         if (!ENABLED) return
 
